@@ -1,5 +1,5 @@
 // Guarda la app para que abra sin conexión. El modelo de voz lo guarda el propio worker en IndexedDB.
-const V = 'trocea-v1';
+const V = 'trocea-v2';
 const SHELL = ['./', 'index.html', 'worker.js', 'transformers.min.js', 'ort-wasm-simd-threaded.jsep.mjs', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'models/whisper-base/config.json', 'models/whisper-base/generation_config.json', 'models/whisper-base/preprocessor_config.json', 'models/whisper-base/tokenizer_config.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

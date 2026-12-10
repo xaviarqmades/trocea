@@ -58,6 +58,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%;max-width:220px}
 .dest{margin:12px 0 0;font-size:15px;color:var(--mute);text-align:center}a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .links{list-style:none;padding:0;margin:14px 0 0}.links li{padding:8px 0;border-top:1px solid var(--line)}.links a{color:var(--blue);font-weight:600;overflow-wrap:anywhere}
+.hint{margin:12px 0 0;font-size:14px;color:var(--mute)}
 .foot{margin-top:22px;color:var(--mute);font-size:14px}
 [hidden]{display:none!important}
 </style>
@@ -65,7 +66,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:
 <body>
 <main>
 <h1>Trocea vídeos</h1>
-<p class="lead" id="lead">Elige uno o varios vídeos y listo: los corta en partes de menos de 30&nbsp;MB, los transcribe en su idioma y te lo guarda en el iPhone. Todo se hace en el propio móvil: no se sube nada a ningún sitio.</p>
+<p class="lead" id="lead">Elige uno o varios vídeos y listo: los corta en partes de menos de 30&nbsp;MB, los transcribe en su idioma y te lo deja listo para guardar en el iPhone. Todo se hace en el propio móvil: no se sube nada a ningún sitio.</p>
 
 <label class="pick" id="pick">
   <input type="file" id="file" multiple accept="video/mp4,video/quicktime,video/*,.mp4,.mov,.m4v" aria-label="Elegir vídeos">
@@ -97,8 +98,11 @@ select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:
   <div class="all"><b id="allTxt"></b><div class="prog" id="allBar"><i></i></div></div>
   <ol id="queue"></ol>
   <div class="bar" id="saveBar" hidden>
-    <button class="btn" id="saveAll">Guardar en el iPhone</button>
+    <button class="btn" id="saveVid">Guardar vídeos</button>
+    <button class="btn" id="saveTxt">Guardar transcripciones</button>
+    <button class="btn ghost" id="copyTxt">Copiar transcripción</button>
   </div>
+  <p class="hint" id="hint">Los vídeos puedes guardarlos en Fotos o en Archivos. Las transcripciones son archivos de texto: elige «Guardar en Archivos» (Fotos no los guarda). O pulsa «Copiar transcripción» y pégala en el chat de Claude.</p>
   <ul class="links" id="links" hidden></ul>
 </section>
 <div id="msg" class="msg" hidden></div>
@@ -112,7 +116,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:
     <select id="lang"><option value="auto">Detectar solo</option><option value="es">Español</option><option value="ca">Català</option><option value="en">English</option></select>
   </div>
 </details>
-<p class="foot">La primera vez descarga el modelo de voz (unos 125&nbsp;MB, mejor con wifi); después queda guardado en el móvil. Transcribir tarda más o menos lo que duran los vídeos: deja la pantalla encendida. Al terminar pulsa «Guardar en el iPhone» y elige «Guardar en Archivos»: se guardan todos los archivos de una vez en la carpeta que elijas. Luego envía a Claude cada parte con su transcripción.</p>
+<p class="foot">La primera vez descarga el modelo de voz (unos 125&nbsp;MB, mejor con wifi); después queda guardado en el móvil. Transcribir tarda más o menos lo que duran los vídeos: deja la pantalla encendida. Al terminar, guarda los vídeos (en Fotos o en Archivos) y las transcripciones (en Archivos), o copia la transcripción para pegarla en Claude. Luego envía a Claude cada parte con su transcripción.</p>
 </main>
 
 <script>
@@ -430,16 +434,29 @@ const Trocea = (() => {
     const x = document.createElement('a'); x.href = u; x.download = e.name; document.body.append(x); x.click(); x.remove();
     setTimeout(() => URL.revokeObjectURL(u), 60000);
   });
-  async function saveAll() {
+  const isVid = e => e.name.endsWith('.mp4');
+  let allText = '';
+  function copyTxt() {
+    if (!allText) { say('No hay transcripción: los vídeos no tenían voz.', true); return; }
+    const done = () => { $('copyTxt').textContent = 'Copiada ✓'; setTimeout(() => $('copyTxt').textContent = 'Copiar transcripción', 2000); say('Transcripción copiada. Pégala en el chat de Claude junto con los vídeos.'); };
+    // Safari solo deja copiar dentro del propio toque: nada de esperas antes.
+    let ok = false;
+    try { const ta = document.createElement('textarea'); ta.value = allText; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.append(ta); ta.select(); ta.setSelectionRange(0, allText.length); ok = document.execCommand('copy'); ta.remove(); } catch (e) {}
+    if (ok) { done(); return; }
+    navigator.clipboard.writeText(allText).then(done, () => say('No he podido copiar. Usa «Guardar transcripciones».', true));
+  }
+  async function saveAll(filter, what) {
     if (!entries.length) return;
-    const files = asFiles();
+    const sel = entries.filter(filter);
+    if (!sel.length) { say(what === 'txt' ? 'No hay transcripción: los vídeos no tenían voz.' : 'No hay vídeos para guardar.', true); return; }
+    const files = sel.map(e => new File([e.blob], e.name, { type: typeOf(e.name) }));
     if (navigator.canShare && navigator.canShare({ files })) {
       try {
         await navigator.share({ files });
-        say('Hecho. Si elegiste «Guardar en Archivos», los tienes en la carpeta que escogiste.');
+        say(what === 'txt' ? 'Hecho. Las transcripciones están en la carpeta de Archivos que elegiste.' : 'Hecho. Los vídeos están donde elegiste (Fotos o Archivos).');
         return;
       } catch (e) {
-        if (e && e.name === 'AbortError') { say('No se ha guardado. Pulsa «Guardar en el iPhone» cuando quieras.'); return; }
+        if (e && e.name === 'AbortError') { say('No se ha guardado. Pulsa el botón otra vez cuando quieras.'); return; }
       }
     }
     say('Este navegador no deja guardarlos todos de golpe. Toca cada archivo de la lista para descargarlo.', true);
@@ -450,7 +467,7 @@ const Trocea = (() => {
   async function processAll(files) {
     files = [...files].filter(Boolean);
     if (!files.length || busy) return;
-    busy = true; entries = []; say(''); $('links').hidden = true;
+    busy = true; entries = []; allText = ''; say(''); $('links').hidden = true;
     $('pick').classList.add('off'); $('run').hidden = false; $('saveBar').hidden = true;
     $('allBar').classList.remove('ok'); setBar($('allBar'), 0);
     try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
@@ -503,7 +520,11 @@ const Trocea = (() => {
       $('allBar').classList.add('ok');
       all(`Listo: ${okCount} de ${files.length} ${files.length === 1 ? 'vídeo' : 'vídeos'} · ${entries.length} archivos`, 1);
       $('saveBar').hidden = false;
-      $('saveAll').textContent = `Guardar en el iPhone (${entries.length} archivos)`;
+      allText = (await Promise.all(entries.filter(e => e.name.endsWith('_transcripcion.txt')).map(e => e.blob.text()))).join('\n\n');
+      const nv = entries.filter(isVid).length, nt = entries.length - nv;
+      $('saveVid').textContent = `Guardar ${nv === 1 ? 'el vídeo' : 'los ' + nv + ' vídeos'}`;
+      $('saveTxt').hidden = $('copyTxt').hidden = !nt;
+      $('hint').hidden = !nt;
       try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
     } catch (e) {
       all('No hay nada que guardar', 1); say((e && e.message) || 'Algo ha fallado al guardar.', true);
@@ -518,7 +539,9 @@ const Trocea = (() => {
   ['dragenter', 'dragover'].forEach(t => pick.addEventListener(t, e => { e.preventDefault(); pick.classList.add('drag'); }));
   ['dragleave', 'drop'].forEach(t => pick.addEventListener(t, () => pick.classList.remove('drag')));
   pick.addEventListener('drop', e => { e.preventDefault(); processAll(e.dataTransfer.files); });
-  $('saveAll').addEventListener('click', saveAll);
+  $('saveVid').addEventListener('click', () => saveAll(isVid, 'vid'));
+  $('saveTxt').addEventListener('click', () => saveAll(e => !isVid(e), 'txt'));
+  $('copyTxt').addEventListener('click', copyTxt);
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (!standalone && /iPhone|iPad/.test(navigator.userAgent)) $('dest').hidden = false;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
