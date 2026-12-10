@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2457d6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trocea">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Trocea vídeos</title>
+<style>
+/* VOICE: práctica y tranquila, una herramienta de bolsillo de un solo botón.
+   IDEA: una tira de película sobre la mesa de montaje, con las marcas de corte en rojo.
+   PICTURE: la tira dibujada con tijeras es el botón; luego, la cola de vídeos con su progreso.
+   COLOUR and TYPE: blanco, tinta casi negra, azul de claqueta, rojo de corte como acento; letra del sistema (funciona sin conexión).
+   LAYOUT: una columna de 560px: título, botón-tira, cola, botón de guardar; ajustes plegados al final. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111316);--ink:light-dark(#15171a,#eef0f2);--mute:light-dark(#5d6470,#9aa3ae);
+--line:light-dark(#e3e6ea,#2a2e34);--card:light-dark(#f4f6f8,#1a1d22);--blue:light-dark(#2457d6,#5d8bff);--blue2:light-dark(#8eaaf0,#2e4a8f);--cut:#e8432e;--ok:light-dark(#127a4a,#4cc98a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:max(clamp(20px,5vw,44px),env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:0 0 8px;font-weight:800;text-wrap:balance}
+.lead{margin:0 0 22px;color:var(--mute)}
+.pick{display:block;position:relative;border:2px dashed var(--line);border-radius:18px;background:var(--card);cursor:pointer;overflow:hidden;transition:border-color .2s}
+.pick:hover,.pick:focus-within,.pick.drag{border-color:var(--blue)}
+.pick.off{opacity:.55;pointer-events:none}
+.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.pick svg{display:block;width:100%;height:auto}
+.pick .cta{display:flex;justify-content:center;padding:0 16px 20px}
+.pick .cta span{background:var(--blue);color:#fff;border-radius:999px;padding:12px 26px;font-weight:700;font-size:18px}
+.btn{font:inherit;font-weight:700;font-size:16px;min-height:48px;padding:0 20px;border-radius:14px;border:0;background:var(--blue);color:#fff;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.all{margin:24px 0 8px}
+.all b{display:block;font-size:19px;line-height:1.3}
+.prog{height:10px;border-radius:99px;background:var(--card);overflow:hidden;margin:10px 0 4px}
+.prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
+.prog.ok i{background:var(--ok)}
+ol{list-style:none;margin:12px 0 0;padding:0}
+li{padding:14px 0;border-top:1px solid var(--line)}
+li .h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+li .h b{overflow-wrap:anywhere}li .h span{color:var(--mute);font-size:14px;white-space:nowrap}
+li .st{font-size:15px;color:var(--mute);margin-top:2px}
+li.ok .st{color:var(--ok);font-weight:600}li.ok .prog i{background:var(--ok)}li.bad .prog i{background:var(--cut)}li.bad .st{color:var(--cut);font-weight:600}
+li .prog{height:6px;margin:8px 0 0}
+li .say{margin-top:8px;font-size:14px;color:var(--mute);font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bar{display:flex;gap:10px;margin:20px 0 0;flex-wrap:wrap}
+.msg{margin:16px 0 0;padding:12px 14px;border-radius:12px;background:var(--card);font-size:15px}
+.msg.err{border-left:4px solid var(--cut)}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.set{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 14px;align-items:center;margin-top:8px}
+select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%;max-width:220px}
+.dest{margin:12px 0 0;font-size:15px;color:var(--mute);text-align:center}a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.links{list-style:none;padding:0;margin:14px 0 0}.links li{padding:8px 0;border-top:1px solid var(--line)}.links a{color:var(--blue);font-weight:600;overflow-wrap:anywhere}
+.foot{margin-top:22px;color:var(--mute);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Trocea vídeos</h1>
+<p class="lead" id="lead">Elige uno o varios vídeos y listo: los corta en partes de menos de 30&nbsp;MB, los transcribe en su idioma y te lo guarda en el iPhone. Todo se hace en el propio móvil: no se sube nada a ningún sitio.</p>
+
+<label class="pick" id="pick">
+  <input type="file" id="file" multiple accept="video/mp4,video/quicktime,video/*,.mp4,.mov,.m4v" aria-label="Elegir vídeos">
+  <svg viewBox="0 0 520 170" aria-hidden="true">
+    <defs>
+      <pattern id="holes" width="22" height="12" patternUnits="userSpaceOnUse"><rect x="5" y="3" width="12" height="7" rx="2" fill="var(--card)"/></pattern>
+      <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".15"/></linearGradient>
+    </defs>
+    <g transform="rotate(-4 260 85)">
+      <rect x="20" y="48" width="480" height="84" rx="8" fill="var(--ink)"/>
+      <rect x="20" y="50" width="480" height="12" fill="url(#holes)"/>
+      <rect x="20" y="118" width="480" height="12" fill="url(#holes)"/>
+      <rect x="34" y="66" width="140" height="48" rx="4" fill="var(--blue)"/>
+      <rect x="190" y="66" width="140" height="48" rx="4" fill="var(--blue2)"/>
+      <rect x="346" y="66" width="140" height="48" rx="4" fill="var(--blue)"/>
+      <rect x="34" y="66" width="452" height="48" fill="url(#sh)"/>
+      <g fill="#fff" font-family="-apple-system,system-ui,sans-serif" font-weight="800" font-size="22" text-anchor="middle"><text x="104" y="98">1</text><text x="260" y="98">2</text><text x="416" y="98">3</text></g>
+      <g stroke="var(--cut)" stroke-width="3" stroke-dasharray="7 6"><line x1="182" y1="30" x2="182" y2="150"/><line x1="338" y1="30" x2="338" y2="150"/></g>
+    </g>
+    <g transform="translate(336 18) rotate(35)" fill="none" stroke="var(--cut)" stroke-width="4" stroke-linecap="round">
+      <circle cx="-9" cy="30" r="8"/><circle cx="9" cy="30" r="8"/><path d="M-4 23 L6 -14 M4 23 L-6 -14"/>
+    </g>
+  </svg>
+  <div class="cta"><span id="ctaTxt">Elegir vídeos</span></div>
+</label>
+<p class="dest" id="dest" hidden>Para tenerla como app: en Safari, botón Compartir → «Añadir a pantalla de inicio».</p>
+
+<section id="run" hidden>
+  <div class="all"><b id="allTxt"></b><div class="prog" id="allBar"><i></i></div></div>
+  <ol id="queue"></ol>
+  <div class="bar" id="saveBar" hidden>
+    <button class="btn" id="saveAll">Guardar en el iPhone</button>
+  </div>
+  <ul class="links" id="links" hidden></ul>
+</section>
+<div id="msg" class="msg" hidden></div>
+
+<details>
+  <summary>Ajustes</summary>
+  <div class="set">
+    <label for="lim">Máximo por parte</label>
+    <select id="lim"><option value="29">29 MB (recomendado)</option><option value="25">25 MB</option><option value="20">20 MB</option><option value="15">15 MB</option></select>
+    <label for="lang">Idioma</label>
+    <select id="lang"><option value="auto">Detectar solo</option><option value="es">Español</option><option value="ca">Català</option><option value="en">English</option></select>
+  </div>
+</details>
+<p class="foot">La primera vez descarga el modelo de voz (unos 125&nbsp;MB, mejor con wifi); después queda guardado en el móvil. Transcribir tarda más o menos lo que duran los vídeos: deja la pantalla encendida. Al terminar pulsa «Guardar en el iPhone» y elige «Guardar en Archivos»: se guardan todos los archivos de una vez en la carpeta que elijas. Luego envía a Claude cada parte con su transcripción.</p>
+</main>
+
+<script>
+// Motor de troceado MP4/MOV sin recodificar. Funciona con File/Blob (navegador o Node).
+const Trocea = (() => {
+  const td = new TextDecoder();
+  const rd = async (f, s, n) => new Uint8Array(await f.slice(s, s + n).arrayBuffer());
+  const u32 = (b, o) => ((b[o] << 24) >>> 0) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3];
+  const i32 = (b, o) => u32(b, o) | 0;
+  const u64 = (b, o) => u32(b, o) * 4294967296 + u32(b, o + 4);
+  const typ = (b, o) => td.decode(b.subarray(o, o + 4));
+
+  function kids(b, s, e) {
+    const out = [];
+    while (s + 8 <= e) {
+      let size = u32(b, s), hdr = 8;
+      const type = typ(b, s + 4);
+      if (size === 1) { size = u64(b, s + 8); hdr = 16; } else if (size === 0) size = e - s;
+      if (size < hdr || s + size > e) break;
+      out.push({ type, s, size, hdr, e: s + size });
+      s += size;
+    }
+    return out;
+  }
+  const find = (b, box, t) => box && kids(b, box.s + box.hdr, box.e).find(k => k.type === t);
+  const path = (b, box, ...ts) => { for (const t of ts) box = find(b, box, t); return box; };
+  const raw = (b, box) => box && b.slice(box.s, box.e);
+
+  async function topBoxes(f) {
+    const out = []; let p = 0;
+    while (p + 8 <= f.size) {
+      const h = await rd(f, p, 16);
+      let size = u32(h, 0), hdr = 8;
+      if (size === 1) { size = u64(h, 8); hdr = 16; } else if (size === 0) size = f.size - p;
+      if (size < 8) break;
+      out.push({ type: typ(h, 4), s: p, size, hdr });
+      p += size;
+    }
+    return out;
+  }
+
+  function parseTrak(b, trak) {
+    const hdlr = path(b, trak, 'mdia', 'hdlr');
+    const kind = typ(b, hdlr.s + hdlr.hdr + 8);
+    if (kind !== 'vide' && kind !== 'soun') return null;
+    const mdhd = path(b, trak, 'mdia', 'mdhd');
+    const v = b[mdhd.s + mdhd.hdr];
+    const ts = u32(b, mdhd.s + mdhd.hdr + (v ? 20 : 12));
+    const stbl = path(b, trak, 'mdia', 'minf', 'stbl');
+    const g = t => find(b, stbl, t);
+    const stsd = g('stsd'), stts = g('stts'), ctts = g('ctts'), stss = g('stss'), stsc = g('stsc');
+    const stsz = g('stsz'), stz2 = g('stz2'), stco = g('stco'), co64 = g('co64');
+    if (!stsd || !stts || !stsc || !(stsz || stz2) || !(stco || co64)) return null;
+    const P = x => x.s + x.hdr + 4; // tras versión/flags
+    // tamaños
+    let n, size;
+    if (stsz) {
+      const fixed = u32(b, P(stsz)); n = u32(b, P(stsz) + 4); size = new Float64Array(n);
+      for (let i = 0; i < n; i++) size[i] = fixed || u32(b, P(stsz) + 8 + i * 4);
+    } else {
+      const fs = b[P(stz2) + 3]; n = u32(b, P(stz2) + 4); size = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const o = P(stz2) + 8;
+        size[i] = fs === 16 ? (b[o + i * 2] << 8) | b[o + i * 2 + 1] : fs === 8 ? b[o + i] : (b[o + (i >> 1)] >> (i & 1 ? 0 : 4)) & 15;
+      }
+    }
+    if (!n) return null;
+    // tiempos
+    const dts = new Float64Array(n), dur = new Float64Array(n), cto = new Float64Array(n);
+    let k = 0, t = 0;
+    for (let e = 0, c = u32(b, P(stts)); e < c && k < n; e++) {
+      const cnt = u32(b, P(stts) + 4 + e * 8), d = u32(b, P(stts) + 8 + e * 8);
+      for (let j = 0; j < cnt && k < n; j++, k++) { dts[k] = t; dur[k] = d; t += d; }
+    }
+    for (; k < n; k++) { dts[k] = t; dur[k] = 0; }
+    if (ctts) {
+      const signed = b[ctts.s + ctts.hdr] === 1; k = 0;
+      for (let e = 0, c = u32(b, P(ctts)); e < c && k < n; e++) {
+        const cnt = u32(b, P(ctts) + 4 + e * 8), o = P(ctts) + 8 + e * 8, off = signed ? i32(b, o) : u32(b, o);
+        for (let j = 0; j < cnt && k < n; j++) cto[k++] = off;
+      }
+    }
+    // claves
+    const sync = new Uint8Array(n).fill(stss ? 0 : 1);
+    if (stss) for (let e = 0, c = u32(b, P(stss)); e < c; e++) { const i = u32(b, P(stss) + 4 + e * 4) - 1; if (i < n) sync[i] = 1; }
+    // offsets
+    const co = co64 || stco, nc = u32(b, P(co));
+    const chunkOff = i => co64 ? u64(b, P(co) + 4 + i * 8) : u32(b, P(co) + 4 + i * 4);
+    const off = new Float64Array(n), desc = new Uint32Array(n);
+    const ne = u32(b, P(stsc)); k = 0;
+    for (let e = 0; e < ne; e++) {
+      const o = P(stsc) + 4 + e * 12, first = u32(b, o) - 1, spc = u32(b, o + 4), di = u32(b, o + 8);
+      const last = e + 1 < ne ? u32(b, o + 12) - 1 : nc;
+      for (let c = first; c < last && k < n; c++) {
+        let p = chunkOff(c);
+        for (let j = 0; j < spc && k < n; j++, k++) { off[k] = p; desc[k] = di; p += size[k]; }
+      }
+    }
+    if (k < n) n = k;
+    return {
+      kind, ts, n, size, dts, dur, cto, sync, off, desc, hasCtts: !!ctts, hasStss: !!stss,
+      tkhd: raw(b, find(b, trak, 'tkhd')), mdhd: raw(b, mdhd), stsd: raw(b, stsd),
+    };
+  }
+
+  async function open(file) {
+    const tops = await topBoxes(file);
+    const m = tops.find(x => x.type === 'moov');
+    if (!m) throw new Error('No encuentro la cabecera del vídeo (moov). ¿Es un MP4 o MOV?');
+    if (m.size > 400e6) throw new Error('Cabecera demasiado grande.');
+    const b = await rd(file, m.s, m.size);
+    const root = { s: 0, hdr: m.hdr, e: b.length };
+    const mvhd = find(b, root, 'mvhd');
+    const mv = b[mvhd.s + mvhd.hdr];
+    const mts = u32(b, mvhd.s + mvhd.hdr + (mv ? 20 : 12));
+    const tracks = kids(b, root.s + root.hdr, root.e).filter(k => k.type === 'trak').map(t => parseTrak(b, t)).filter(Boolean);
+    if (!tracks.length) throw new Error('El archivo no tiene pistas de vídeo ni de audio legibles.');
+    tracks.sort((a, z) => (a.kind === 'vide' ? 0 : 1) - (z.kind === 'vide' ? 0 : 1));
+    const main = tracks[0];
+    const duration = Math.max(...tracks.map(t => (t.dts[t.n - 1] + t.dur[t.n - 1]) / t.ts));
+    return { file, mvhd: raw(b, mvhd), mts, tracks, main, duration };
+  }
+
+  // primer índice con tiempo >= t
+  function lower(tr, t) {
+    let lo = 0, hi = tr.n;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (tr.dts[mid] / tr.ts < t - 1e-9) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+
+  const PER_SAMPLE = 32, FIXED = 4096;
+  function plan(mv, limit) {
+    const { tracks, main } = mv;
+    const cum = tracks.map(tr => { const c = new Float64Array(tr.n + 1); for (let i = 0; i < tr.n; i++) c[i + 1] = c[i] + tr.size[i] + PER_SAMPLE; return c; });
+    const cuts = [];
+    for (let i = 0; i < main.n; i++) if (main.sync[i]) cuts.push(i);
+    if (!cuts.length || cuts[0] !== 0) cuts.unshift(0);
+    const timeOf = ci => ci >= cuts.length ? Infinity : main.dts[cuts[ci]] / main.ts;
+    const bytes = (a, z) => FIXED + tracks.reduce((s, tr, j) => {
+      const i0 = tr === main ? cuts[a] : lower(tr, timeOf(a));
+      const i1 = tr === main ? (z >= cuts.length ? tr.n : cuts[z]) : (z >= cuts.length ? tr.n : lower(tr, timeOf(z)));
+      return s + cum[j][i1] - cum[j][i0];
+    }, 0);
+    const parts = [];
+    let a = 0;
+    while (a < cuts.length) {
+      let z = a + 1;
+      while (z < cuts.length && bytes(a, z + 1) <= limit) z++;
+      parts.push({ a, z, est: bytes(a, z), over: bytes(a, z) > limit });
+      a = z;
+    }
+    return parts.map((p, i) => {
+      const t0 = timeOf(p.a), t1 = p.z >= cuts.length ? mv.duration : timeOf(p.z);
+      const ranges = tracks.map(tr => tr === main
+        ? [cuts[p.a], p.z >= cuts.length ? tr.n : cuts[p.z]]
+        : [i === 0 ? 0 : lower(tr, t0), p.z >= cuts.length ? tr.n : lower(tr, t1)]);
+      return { index: i, t0, t1, est: p.est, over: p.over, ranges };
+    });
+  }
+
+  // ---------- escritura ----------
+  const be32 = (v) => { const a = new Uint8Array(4); new DataView(a.buffer).setUint32(0, v >>> 0); return a; };
+  const cat = (arrs) => { const n = arrs.reduce((s, a) => s + a.length, 0), o = new Uint8Array(n); let p = 0; for (const a of arrs) { o.set(a, p); p += a.length; } return o; };
+  const ascii = s => Uint8Array.from(s, c => c.charCodeAt(0));
+  const box = (t, ...parts) => { const body = cat(parts); return cat([be32(body.length + 8), ascii(t), body]); };
+  const full = (t, v, flags, ...parts) => box(t, be32((v << 24) | flags), ...parts);
+  const table = (count, fill, w) => { const a = new Uint8Array(count * w); const dv = new DataView(a.buffer); fill(dv); return a; };
+
+  function patchDur(rawBox, dur, v0off, v1off) {
+    const b = rawBox.slice(), hdr = u32(b, 0) === 1 ? 16 : 8, dv = new DataView(b.buffer);
+    if (b[hdr]) { dv.setUint32(hdr + v1off, Math.floor(dur / 4294967296)); dv.setUint32(hdr + v1off + 4, dur >>> 0); }
+    else dv.setUint32(hdr + v0off, Math.min(dur, 0xffffffff));
+    return b;
+  }
+
+  function build(mv, part) {
+    const { file, tracks } = mv;
+    // muestras de todas las pistas, en orden de archivo
+    const sel = [];
+    tracks.forEach((tr, j) => { const [i0, i1] = part.ranges[j]; for (let i = i0; i < i1; i++) sel.push([tr.off[i], j, i]); });
+    sel.sort((x, y) => x[0] - y[0]);
+    const ftyp = box('ftyp', ascii('isom'), be32(512), ascii('isomiso2mp41mp42'));
+    const dataStart = ftyp.length + 8;
+    const newOff = tracks.map((tr, j) => new Float64Array(part.ranges[j][1] - part.ranges[j][0]));
+    const slices = []; let pos = 0, runS = -1, runE = -1;
+    for (const [o, j, i] of sel) {
+      const sz = tracks[j].size[i];
+      newOff[j][i - part.ranges[j][0]] = dataStart + pos; pos += sz;
+      if (o === runE) runE += sz; else { if (runS >= 0) slices.push(file.slice(runS, runE)); runS = o; runE = o + sz; }
+    }
+    if (runS >= 0) slices.push(file.slice(runS, runE));
+    if (dataStart + pos > 0xffffffff) throw new Error('Trozo demasiado grande');
+    const mdatHdr = cat([be32(pos + 8), ascii('mdat')]);
+
+    let movieDur = 0;
+    const traks = tracks.map((tr, j) => {
+      const [i0, i1] = part.ranges[j], n = i1 - i0;
+      if (n <= 0) return null;
+      const d0 = tr.dts[i0];
+      let mdur = 0; for (let i = i0; i < i1; i++) mdur += tr.dur[i];
+      const durSec = mdur / tr.ts, mDur = Math.round(durSec * mv.mts);
+      movieDur = Math.max(movieDur, mDur);
+      // stts
+      const runs = []; for (let i = i0; i < i1; i++) { const d = tr.dur[i]; if (runs.length && runs[runs.length - 1][1] === d) runs[runs.length - 1][0]++; else runs.push([1, d]); }
+      const stts = full('stts', 0, 0, be32(runs.length), table(runs.length, dv => runs.forEach((r, k) => { dv.setUint32(k * 8, r[0]); dv.setUint32(k * 8 + 4, r[1]); }), 8));
+      const stbl = [tr.stsd, stts];
+      let neg = false;
+      if (tr.hasCtts) {
+        const cr = []; for (let i = i0; i < i1; i++) { const c = tr.cto[i]; if (c < 0) neg = true; if (cr.length && cr[cr.length - 1][1] === c) cr[cr.length - 1][0]++; else cr.push([1, c]); }
+        stbl.push(full('ctts', neg ? 1 : 0, 0, be32(cr.length), table(cr.length, dv => cr.forEach((r, k) => { dv.setUint32(k * 8, r[0]); dv.setInt32(k * 8 + 4, r[1]); }), 8)));
+      }
+      if (tr.hasStss) {
+        const ss = []; for (let i = i0; i < i1; i++) if (tr.sync[i]) ss.push(i - i0 + 1);
+        if (!ss.length) ss.push(1);
+        stbl.push(full('stss', 0, 0, be32(ss.length), table(ss.length, dv => ss.forEach((s, k) => dv.setUint32(k * 4, s)), 4)));
+      }
+      const sc = []; for (let i = i0; i < i1; i++) if (!sc.length || sc[sc.length - 1][1] !== tr.desc[i]) sc.push([i - i0 + 1, tr.desc[i]]);
+      stbl.push(full('stsc', 0, 0, be32(sc.length), table(sc.length, dv => sc.forEach((s, k) => { dv.setUint32(k * 12, s[0]); dv.setUint32(k * 12 + 4, 1); dv.setUint32(k * 12 + 8, s[1]); }), 12)));
+      stbl.push(full('stsz', 0, 0, be32(0), be32(n), table(n, dv => { for (let i = 0; i < n; i++) dv.setUint32(i * 4, tr.size[i0 + i]); }, 4)));
+      stbl.push(full('stco', 0, 0, be32(n), table(n, dv => { for (let i = 0; i < n; i++) dv.setUint32(i * 4, newOff[j][i]); }, 4)));
+      const isV = tr.kind === 'vide';
+      const mhd = isV ? full('vmhd', 0, 1, new Uint8Array(8)) : full('smhd', 0, 0, new Uint8Array(4));
+      const dinf = box('dinf', full('dref', 0, 0, be32(1), full('url ', 0, 1)));
+      const name = isV ? 'VideoHandler\0' : 'SoundHandler\0';
+      const hdlr = full('hdlr', 0, 0, be32(0), ascii(isV ? 'vide' : 'soun'), new Uint8Array(12), ascii(name));
+      const mdhd = patchDur(tr.mdhd, mdur, 16, 24);
+      const tkhd = patchDur(tr.tkhd, mDur, 20, 28);
+      // lista de edición: compensa el desfase de composición del primer fotograma
+      const mt = tr.hasCtts && !neg ? tr.cto[i0] : 0;
+      const edts = box('edts', full('elst', 0, 0, be32(1), be32(mDur), be32(mt), be32(0x00010000)));
+      void d0;
+      return box('trak', tkhd, edts, box('mdia', mdhd, hdlr, box('minf', mhd, dinf, box('stbl', ...stbl))));
+    }).filter(Boolean);
+    const mvhd = patchDur(mv.mvhd, movieDur, 16, 24);
+    const moov = box('moov', mvhd, ...traks);
+    return new Blob([ftyp, mdatHdr, ...slices, moov], { type: 'video/mp4' });
+  }
+
+  return { open, plan, build };
+})();
+
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const fileIn = $('file'), msgEl = $('msg'), queue = $('queue');
+  let worker = null, busy = false, entries = [], lock = null;
+  const LANGS = { es: 'español', ca: 'catalán', en: 'inglés', fr: 'francés', pt: 'portugués', it: 'italiano', de: 'alemán', gl: 'gallego', eu: 'euskera' };
+
+  const fmtT = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+  const fmtMB = b => (b / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' MB';
+  const srtT = s => { const ms = Math.max(0, Math.round(s * 1000)), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, x = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+  const say = (t, err) => { msgEl.textContent = t; msgEl.className = 'msg' + (err ? ' err' : ''); msgEl.hidden = !t; };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clean = n => (n || 'video').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 60) || 'video';
+  const setBar = (el, f) => { el.querySelector('i').style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; };
+
+  for (const k of ['lim', 'lang']) {
+    try { const v = localStorage.getItem('trocea-' + k); if (v) $(k).value = v; } catch (e) {}
+    $(k).addEventListener('change', e => { try { localStorage.setItem('trocea-' + k, e.target.value); } catch (x) {} });
+  }
+
+  // ---------- textos de salida ----------
+  function txtOut(name, mv, parts, segs, lang) {
+    let out = `Transcripción de: ${name} (duración ${fmtT(mv.duration)}${lang ? ', idioma: ' + (LANGS[lang] || lang) : ''})\nLas marcas [m:ss] son el tiempo dentro del vídeo original.\n`;
+    let k = -1;
+    for (const s of segs) {
+      while (parts.length > 1 && k + 1 < parts.length && s.t0 >= parts[k + 1].t0 - 0.05) { k++; out += `\n=== Parte ${k + 1} de ${parts.length} (${fmtT(parts[k].t0)} – ${fmtT(parts[k].t1)}) ===\n`; }
+      out += `[${fmtT(s.t0)}] ${s.text}\n`;
+    }
+    return out;
+  }
+  const srtOut = segs => segs.map((s, i) => `${i + 1}\n${srtT(s.t0)} --> ${srtT(Math.max(s.t1, s.t0 + 0.5))}\n${s.text}\n`).join('\n');
+
+  // ---------- audio ----------
+  async function audio16k(mv) {
+    const a = mv.tracks.find(t => t.kind === 'soun');
+    if (!a) return null;
+    const buf = await Trocea.build({ ...mv, tracks: [a] }, { ranges: [[0, a.n]] }).arrayBuffer();
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ab = await new Promise((res, rej) => { const p = new C(1, 16000, 16000).decodeAudioData(buf, res, rej); if (p && p.catch) p.catch(rej); });
+    const out = new Float32Array(ab.length);
+    for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < d.length; i++) out[i] += d[i] / ab.numberOfChannels; }
+    return out;
+  }
+
+  let jobId = 0;
+  function transcribe(pcm, lang, on) {
+    return new Promise((resolve, reject) => {
+      if (!worker) worker = new Worker(new URL('worker.js', location.href), { type: 'module' });
+      const id = ++jobId, segs = [];
+      worker.onmessage = ({ data: m }) => {
+        if (m.id !== id) return;
+        if (m.type === 'segs') { segs.push(...m.segs); on(m); }
+        else if (m.type === 'done') resolve({ segs, lang: m.lang });
+        else if (m.type === 'error') { worker.terminate(); worker = null; reject(new Error(m.text)); }
+        else on(m);
+      };
+      worker.onerror = e => { worker = null; reject(new Error((e && e.message) || 'fallo del transcriptor')); };
+      worker.postMessage({ id, audio: pcm, lang }, [pcm.buffer]);
+    });
+  }
+
+  // ---------- guardar: hoja de compartir de iOS con todos los archivos a la vez ----------
+  const typeOf = n => n.endsWith('.mp4') ? 'video/mp4' : 'text/plain';
+  const asFiles = () => entries.map(e => new File([e.blob], e.name, { type: typeOf(e.name) }));
+  function showLinks() {
+    const ul = $('links'); ul.hidden = false;
+    ul.innerHTML = entries.map((e, i) => `<li><a href="#" data-i="${i}">${esc(e.name)}</a> <span class="st">${fmtMB(e.blob.size)}</span></li>`).join('');
+  }
+  $('links').addEventListener('click', ev => {
+    const a = ev.target.closest('a[data-i]'); if (!a) return;
+    ev.preventDefault();
+    const e = entries[+a.dataset.i], u = URL.createObjectURL(new File([e.blob], e.name, { type: typeOf(e.name) }));
+    const x = document.createElement('a'); x.href = u; x.download = e.name; document.body.append(x); x.click(); x.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  });
+  async function saveAll() {
+    if (!entries.length) return;
+    const files = asFiles();
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try {
+        await navigator.share({ files });
+        say('Hecho. Si elegiste «Guardar en Archivos», los tienes en la carpeta que escogiste.');
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') { say('No se ha guardado. Pulsa «Guardar en el iPhone» cuando quieras.'); return; }
+      }
+    }
+    say('Este navegador no deja guardarlos todos de golpe. Toca cada archivo de la lista para descargarlo.', true);
+    showLinks();
+  }
+
+  // ---------- proceso completo ----------
+  async function processAll(files) {
+    files = [...files].filter(Boolean);
+    if (!files.length || busy) return;
+    busy = true; entries = []; say(''); $('links').hidden = true;
+    $('pick').classList.add('off'); $('run').hidden = false; $('saveBar').hidden = true;
+    $('allBar').classList.remove('ok'); setBar($('allBar'), 0);
+    try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+    const limit = (+$('lim').value || 29) * 1e6, lang = $('lang').value;
+    queue.innerHTML = files.map((f, i) => `<li id="q${i}"><div class="h"><b>${esc(f.name || 'Vídeo ' + (i + 1))}</b><span>${fmtMB(f.size)}</span></div><div class="st">En espera</div><div class="prog"><i></i></div><div class="say" hidden></div></li>`).join('');
+    const used = new Set(), weight = files.map(f => f.size), total = weight.reduce((a, b) => a + b, 0) || 1;
+    let doneW = 0, okCount = 0;
+    const all = (t, f) => { $('allTxt').textContent = t; setBar($('allBar'), f); };
+
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i], row = $('q' + i), st = row.querySelector('.st'), bar = row.querySelector('.prog'), sayEl = row.querySelector('.say');
+      const step = (t, fr) => { st.textContent = t; if (fr != null) { setBar(bar, fr); all(`Vídeo ${i + 1} de ${files.length}`, (doneW + weight[i] * fr) / total); } };
+      let base = clean(f.name); while (used.has(base)) base += '_'; used.add(base);
+      const first = entries.length;
+      try {
+        step('Leyendo…', 0.02);
+        const mv = await Trocea.open(f);
+        const parts = Trocea.plan(mv, limit);
+        const pad = Math.max(2, String(parts.length).length);
+        parts.forEach((p, k) => entries.push({ name: `${base}_parte${String(k + 1).padStart(pad, '0')}de${String(parts.length).padStart(pad, '0')}.mp4`, blob: Trocea.build(mv, p) }));
+        const cut = `${parts.length} ${parts.length === 1 ? 'parte' : 'partes'}`;
+        step(`${cut} · sacando el audio…`, 0.05);
+        let pcm;
+        try { pcm = await audio16k(mv); } catch (e) { pcm = undefined; }
+        if (!pcm) { row.className = 'ok'; step(`${cut} · ${pcm === null ? 'sin sonido, nada que transcribir' : 'no he podido leer el audio'}`, 1); okCount++; doneW += weight[i]; continue; }
+        let lg = null;
+        const r = await transcribe(pcm, lang, m => {
+          if (m.type === 'dl') step(`${cut} · descargando el modelo de voz (solo la primera vez): ${fmtMB(m.loaded)} de ${fmtMB(m.total)}`, 0.05 + 0.1 * (m.loaded / m.total));
+          else if (m.type === 'status') step(`${cut} · ${m.text.toLowerCase()}`);
+          else if (m.type === 'lang') lg = m.code;
+          else if (m.type === 'progress') step(`${cut} · transcribiendo${lg ? ' en ' + (LANGS[lg] || lg) : ''}: ${fmtT(m.done)} de ${fmtT(m.total)}`, 0.15 + 0.85 * (m.done / m.total));
+          else if (m.type === 'segs') { sayEl.hidden = false; sayEl.textContent = '«' + m.segs[m.segs.length - 1].text + '»'; }
+        });
+        if (r.segs.length) {
+          entries.push({ name: `${base}_transcripcion.txt`, blob: new Blob([txtOut(f.name || base, mv, parts, r.segs, r.lang)], { type: 'text/plain' }) });
+          entries.push({ name: `${base}_subtitulos.srt`, blob: new Blob([srtOut(r.segs)], { type: 'text/plain' }) });
+        }
+        row.className = 'ok';
+        step(`${cut} · ${r.segs.length ? `transcrito en ${LANGS[r.lang] || r.lang} (${r.segs.length} frases)` : 'no se oye voz'}`, 1);
+        okCount++;
+      } catch (e) {
+        row.className = 'bad';
+        step(/MP4|MOV|moov/i.test(String(e && e.message)) ? 'No es un MP4 o MOV que pueda leer' : 'Ha fallado: ' + ((e && e.message) || 'error desconocido'), 1);
+      }
+      doneW += weight[i];
+    }
+
+    try {
+      if (!entries.length) throw new Error('No se ha podido procesar ningún vídeo.');
+      $('allBar').classList.add('ok');
+      all(`Listo: ${okCount} de ${files.length} ${files.length === 1 ? 'vídeo' : 'vídeos'} · ${entries.length} archivos`, 1);
+      $('saveBar').hidden = false;
+      $('saveAll').textContent = `Guardar en el iPhone (${entries.length} archivos)`;
+      try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+    } catch (e) {
+      all('No hay nada que guardar', 1); say((e && e.message) || 'Algo ha fallado al guardar.', true);
+    } finally {
+      busy = false; $('pick').classList.remove('off'); $('ctaTxt').textContent = 'Elegir más vídeos'; fileIn.value = '';
+      try { lock && lock.release(); } catch (e) {} lock = null;
+    }
+  }
+
+  fileIn.addEventListener('change', () => processAll(fileIn.files));
+  const pick = $('pick');
+  ['dragenter', 'dragover'].forEach(t => pick.addEventListener(t, e => { e.preventDefault(); pick.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(t => pick.addEventListener(t, () => pick.classList.remove('drag')));
+  pick.addEventListener('drop', e => { e.preventDefault(); processAll(e.dataTransfer.files); });
+  $('saveAll').addEventListener('click', saveAll);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!standalone && /iPhone|iPad/.test(navigator.userAgent)) $('dest').hidden = false;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+}
+</script>
+</body>
+</html>
